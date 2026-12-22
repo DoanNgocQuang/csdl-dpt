@@ -1,4 +1,4 @@
-"""Tách cây khỏi nền hàng loạt (CPU hoặc GPU) và lưu ảnh PNG trong suốt."""
+"""Tách cây khỏi nền hàng loạt (CPU hoặc GPU) và lưu ảnh JPG nền đen."""
 
 import argparse
 from pathlib import Path
@@ -31,7 +31,7 @@ def main():
     jobs = {}
     for image in sorted(source.rglob("*")):
         if image.is_file() and image.suffix.lower() in {".jpg", ".jpeg", ".png"}:
-            destination = output / image.relative_to(source).with_suffix(".png")
+            destination = output / image.relative_to(source).with_suffix(".jpg")
             if destination in jobs:
                 parser.error(f"Hai ảnh trùng tên đầu ra: {destination}")
             jobs[destination] = image
@@ -66,7 +66,7 @@ def main():
         with NamedTemporaryFile(dir=destination.parent, suffix=".tmp", delete=False) as temp:
             temporary = Path(temp.name)
         try:
-            result.cutout.save(temporary, format="PNG")
+            result.save_jpg(temporary)
             temporary.replace(destination)
         finally:
             temporary.unlink(missing_ok=True)

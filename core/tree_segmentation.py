@@ -47,6 +47,12 @@ class SegmentationResult:
     cutout: Image.Image
     inference_seconds: float
 
+    def save_jpg(self, path: Path) -> None:
+        """Lưu cây trên nền đen, giống nền dùng khi trích đặc trưng (JPG không có trong suốt)."""
+        image = Image.new("RGB", self.cutout.size)
+        image.paste(self.cutout, mask=self.cutout.getchannel("A"))
+        image.save(path, format="JPEG", quality=95)
+
 
 def load_image(path: str | Path) -> Image.Image:
     """Đọc JPEG/PNG; giữ kích thước và alpha gốc để xử lý sau khi đóng file."""
@@ -228,12 +234,12 @@ def save_comparison(image, mask, cutout, destination):
 
 
 def save_results(result: SegmentationResult, output: Path, stem: str) -> dict[str, Path]:
-    """Chỉ phần xuất kết quả mới ghi ba ảnh PNG ra thư mục được chọn."""
+    """Ghi cây ra JPG nền đen; mask và ảnh so sánh ra PNG."""
     output.mkdir(parents=True, exist_ok=True)
-    paths = {name: output / f"{stem}_{name}.png"
-             for name in ("mask", "cutout", "comparison")}
+    paths = {name: output / f"{stem}_{name}.{suffix}"
+             for name, suffix in (("mask", "png"), ("cutout", "jpg"), ("comparison", "png"))}
     result.mask.save(paths["mask"])
-    result.cutout.save(paths["cutout"])
+    result.save_jpg(paths["cutout"])
     save_comparison(result.original, result.mask, result.cutout, paths["comparison"])
     return paths
 

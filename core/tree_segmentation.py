@@ -37,7 +37,7 @@ STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 MAX_PIXELS = 25_000_000
 DEFAULT_THREADS = min(4, os.cpu_count() or 1)
 SAMPLE = (PROJECT / "Dataset_CSDLDPT_512-20261120T163644Z-1-001"
-          / "Dataset_CSDLDPT_512" / "keo" / "keo-001.jpg")
+          / "Dataset_CSDLDPT_512" / "acacia" / "acacia-001.jpg")
 
 
 @dataclass(frozen=True)
@@ -248,7 +248,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("image", nargs="?", type=Path, default=SAMPLE,
-                        help="Ảnh JPEG/PNG; mặc định là keo-001.jpg trong dataset.")
+                        help="Ảnh JPEG/PNG; mặc định là acacia-001.jpg trong dataset.")
     parser.add_argument("--output", type=Path,
                         help="Thư mục kết quả; mặc định .qa/birefnet/<tên-ảnh>.")
     parser.add_argument("--threads", type=int, default=DEFAULT_THREADS,

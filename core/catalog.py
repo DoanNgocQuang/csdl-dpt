@@ -18,9 +18,9 @@ METHODS = ("HSV", "HOG", "GLCM", "Kết hợp")
 ITEM_COLUMNS = "images.Tree_ID, Species_Name, Relative_Path, digest"
 IMAGE_FEATURES = "images JOIN image_features USING (Tree_ID)"
 SPECIES_NAMES = {
-    "acacia": "Keo", "baobab": "Bao báp", "bạch_đàn": "Bạch đàn",
+    "acacia": "Acacia", "baobab": "Baobab", "bạch_đàn": "Bạch đàn",
     "cây_liễu": "Liễu", "cây_phượng_vĩ": "Phượng vĩ", "mít": "Mít",
-    "neem": "Sầu đâu", "sồi": "Sồi", "thông": "Thông", "xoài": "Xoài",
+    "neem": "Neem", "sồi": "Sồi", "thông": "Thông", "xoài": "Xoài",
 }
 
 

@@ -46,7 +46,7 @@ def create_app(dataset=None, database=None):
 
     def search_page(status=200, **context):
         counts = catalog.counts()
-        featured = catalog.items("Acacia", limit=1) or catalog.items(limit=1)
+        featured = catalog.items("Keo", limit=1) or catalog.items(limit=1)
         return render_template(
             "search.html", total=sum(counts.values()), groups=len(counts),
             featured=featured[0] if featured else None, **context,

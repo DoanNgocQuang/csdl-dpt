@@ -31,8 +31,8 @@ class SearchTests(unittest.TestCase):
                 db.execute('''INSERT INTO images (
                     Tree_ID, File_Name, Species_Name, Width_px, Height_px,
                     File_Format, Relative_Path, split_type, row_index
-                ) VALUES (?, ?, 'Acacia', 512, 512, 'JPEG', ?, 'database', ?)''',
-                           (str(i), f'{i}.jpg', f'acacia/{i}.jpg', i))
+                ) VALUES (?, ?, 'Keo', 512, 512, 'JPEG', ?, 'database', ?)''',
+                           (str(i), f'{i}.jpg', f'keo/{i}.jpg', i))
                 db.execute('INSERT INTO image_features VALUES (?, ?, ?, ?, ?)',
                            (str(i), f'digest-{i}', *vectors))
         self.app = create_app(dataset=self.temp.name, database=self.database)

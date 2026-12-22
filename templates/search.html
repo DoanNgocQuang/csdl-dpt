@@ -32,8 +32,8 @@
         <p id="upload-status" class="upload-status" aria-live="polite" hidden></p>
         <label for="scope" class="muted">Phạm vi tìm kiếm</label>
         <select name="scope" id="scope" class="scope-select">
-          <option value="database" {% if scope != 'all' %}selected{% endif %}>488 ảnh Database — kho tìm kiếm</option>
-          <option value="all" {% if scope == 'all' %}selected{% endif %}>610 ảnh — kho đầy đủ (chế độ demo)</option>
+          <option value="database" {% if scope != 'all' %}selected{% endif %}>{{ database_count }} ảnh Database — kho tìm kiếm</option>
+          <option value="all" {% if scope == 'all' %}selected{% endif %}>{{ total }} ảnh — kho đầy đủ (chế độ demo)</option>
         </select>
         <button class="button" type="submit">Tìm ảnh tương tự</button>
       </form>
@@ -46,7 +46,7 @@
         <div><dt><strong>GLCM</strong><span>Kết cấu</span></dt><dd>30%</dd></div>
       </dl>
       <p class="muted">Mỗi điểm thành phần được tính bằng độ tương đồng cosine.</p>
-      <p class="muted">Cây trong ảnh tải lên được tách khỏi nền trước khi trích đặc trưng. Ảnh và vector trong kho được giữ nguyên.</p>
+      <p class="muted">Cây trong ảnh tải lên được tách nền, cắt theo vùng cây và căn giữa khung 512×512 trước khi trích đặc trưng.</p>
     </section>
   </div>
 
@@ -55,7 +55,7 @@
       <div class="section-heading">
         <div>
           <h2 id="results-title" tabindex="-1">Kết quả tìm kiếm</h2>
-          <p class="muted">{{ results|length }} ảnh xếp theo độ tương đồng · {% if scope == "all" %}610 ảnh (demo){% else %}488 ảnh Database{% endif %}</p>
+          <p class="muted">{{ results|length }} ảnh xếp theo độ tương đồng · {% if scope == "all" %}{{ total }} ảnh (demo){% else %}{{ database_count }} ảnh Database{% endif %}</p>
           <p class="muted">Tách nền ảnh truy vấn: {{ '%.2f'|format(segmentation_seconds) }} giây</p>
         </div>
         <div class="query-previews">

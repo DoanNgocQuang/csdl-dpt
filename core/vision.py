@@ -29,22 +29,65 @@ def prepare(data: bytes | Image.Image) -> Image.Image:
     source = decode(data) if isinstance(data, bytes) else data.convert('RGBA')
     image = Image.new('RGB', source.size)
     image.paste(source, mask=source.getchannel('A'))
+    return _fit(image, Image.Resampling.LANCZOS)
+
+
+def _fit(image: Image.Image, resampling) -> Image.Image:
     if image.size == (SIZE, SIZE):
         return image
     # Query preprocessing only: the reference dataset files are already 512x512.
     ratio = SIZE / max(image.size)
     width, height = [max(1, round(length * ratio)) for length in image.size]
-    resized = image.resize((width, height), Image.Resampling.LANCZOS)
-    canvas = Image.new('RGB', (SIZE, SIZE))
+    resized = image.resize((width, height), resampling)
+    canvas = Image.new(image.mode, (SIZE, SIZE))
     canvas.paste(resized, ((SIZE - width)//2, (SIZE - height)//2))
     return canvas
 
 
-def extract(image: Image.Image):
-    """HSV/HOG/GLCM in exact exporter order, with sklearn normalization at retrieval."""
+def prepare_mask(mask: Image.Image) -> Image.Image:
+    """Đưa vùng cây (alpha > 127) về cùng khung và vị trí với prepare()."""
+    binary = mask.convert('L').point(lambda value: 255 if value > 127 else 0)
+    return _fit(binary, Image.Resampling.NEAREST)
+
+
+def prepare_tree(cutout: Image.Image, mask: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Cắt theo vùng cây, thêm đệm 5% mỗi phía rồi đưa ảnh và mask về 512×512."""
+    if cutout.size != mask.size:
+        raise ValueError('Ảnh cây và mặt nạ phải có cùng kích thước.')
+    binary = mask.convert('L').point(lambda value: 255 if value > 127 else 0)
+    bounds = binary.getbbox()
+    if bounds is None:
+        raise ValueError('Mặt nạ không có vùng cây để chuẩn hóa.')
+    left, top, right, bottom = bounds
+    padding = max(1, round(max(right - left, bottom - top) * 0.05))
+    # Cho phép khung vượt biên ảnh: Pillow tự thêm nền để cây sát mép vẫn có đệm.
+    box = (left - padding, top - padding, right + padding, bottom + padding)
+    cropped_mask = binary.crop(box)
+    cropped = cutout.convert('RGBA').crop(box)
+    # Dùng mask mềm gốc để giữ viền lá; mask nhị phân chỉ chọn vùng tính HSV.
+    cropped.putalpha(mask.convert('L').crop(box))
+    image = prepare(cropped)
+    fitted_mask = _fit(cropped_mask, Image.Resampling.NEAREST)
+    if fitted_mask.getbbox() is None:
+        raise ValueError('Vùng cây quá nhỏ sau khi chuẩn hóa.')
+    return image, fitted_mask
+
+
+def extract(image: Image.Image, mask: Image.Image | None = None):
+    """Trích HSV/HOG/GLCM; mask tùy chọn chỉ giới hạn vùng tính HSV.
+
+    Không truyền mask thì giữ cách tính toàn ảnh của bộ vector Colab cũ.
+    """
+    hsv_mask = None
+    if mask is not None:
+        if mask.size != image.size:
+            raise ValueError('Mặt nạ phải có cùng kích thước với ảnh.')
+        hsv_mask = np.where(np.asarray(mask.convert('L')) > 0, 255, 0).astype(np.uint8)
+        if not hsv_mask.any():
+            raise ValueError('Mặt nạ không có vùng cây để tính màu.')
     img = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2BGR)
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    hist = cv2.calcHist([hsv], [0, 1], None, [18, 16], [0, 180, 0, 256])
+    hist = cv2.calcHist([hsv], [0, 1], hsv_mask, [18, 16], [0, 180, 0, 256])
     hsv_vec = cv2.normalize(hist, hist).flatten().astype(np.float32)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     hog_vec = hog(gray, orientations=9, pixels_per_cell=(16,16), cells_per_block=(2,2),

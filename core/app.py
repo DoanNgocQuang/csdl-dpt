@@ -1,4 +1,5 @@
 from base64 import b64encode
+from contextlib import closing
 from io import BytesIO
 from math import ceil
 import os
@@ -10,7 +11,7 @@ from flask import Flask, abort, render_template, request, send_from_directory
 
 from .catalog import Catalog, Index, evaluate, species_name
 from .tree_segmentation import TreeSegmenter
-from .vision import MAX_UPLOAD_BYTES, decode, extract, prepare
+from .vision import MAX_UPLOAD_BYTES, decode, extract, prepare, prepare_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA = PROJECT / "Dataset_CSDLDPT_512-20261120T163644Z-1-001" / "Dataset_CSDLDPT_512"
@@ -23,7 +24,9 @@ def create_app(dataset=None, database=None):
         static_folder=str(PROJECT / "static"), instance_path=str(PROJECT / "instance"),
     )
     root = Path(dataset or os.getenv("TREE_DATASET", DEFAULT_DATA)).resolve()
-    catalog = Catalog(Path(database or os.getenv("TREE_DATABASE", PROJECT / "instance" / "trees.db")))
+    normalized = PROJECT / "instance" / "trees_normalized.db"
+    default_database = normalized if normalized.is_file() else PROJECT / "instance" / "trees.db"
+    catalog = Catalog(Path(database or os.getenv("TREE_DATABASE", default_database)))
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
     app.extensions["tree_segmenter"] = None
     segmentation_lock = Lock()
@@ -47,8 +50,11 @@ def create_app(dataset=None, database=None):
     def search_page(status=200, **context):
         counts = catalog.counts()
         featured = catalog.items("Acacia", limit=1) or catalog.items(limit=1)
+        with closing(catalog.connect()) as db:
+            database_count = db.execute("SELECT COUNT(*) FROM images WHERE split_type='database'").fetchone()[0]
         return render_template(
             "search.html", total=sum(counts.values()), groups=len(counts),
+            database_count=database_count,
             featured=featured[0] if featured else None, **context,
         ), status
 
@@ -76,13 +82,16 @@ def create_app(dataset=None, database=None):
             segmented = segment_query(image)
             if segmented.mask.getbbox() is None:
                 return search_page(422, error="Không tách được đối tượng trong ảnh. Hãy thử ảnh cây rõ hơn.")
-            query = prepare(segmented.cutout)
+            try:
+                query, query_mask = prepare_tree(segmented.cutout, segmented.mask)
+            except ValueError:
+                return search_page(422, error="Không tách được đối tượng trong ảnh. Hãy thử ảnh cây rõ hơn.")
         except Exception:
             app.logger.exception("Không thể tách nền ảnh truy vấn")
             return search_page(503, error="Không thể tách nền ảnh lúc này. Vui lòng thử lại sau.")
         index = Index(rows)
         del rows
-        results = index.search(extract(query))
+        results = index.search(extract(query, mask=query_mask))
         return search_page(
             results=results, preview=preview_image(query), scope=scope,
             original_preview=preview_image(prepare(image)),

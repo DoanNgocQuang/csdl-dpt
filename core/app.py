@@ -15,7 +15,9 @@ from .tree_segmentation import TreeSegmenter
 from .vision import MAX_UPLOAD_BYTES, decode, extract, prepare, prepare_tree
 
 PROJECT = Path(__file__).resolve().parents[1]
-DEFAULT_DATA = PROJECT / "Dataset_CSDLDPT_512-20261120T163644Z-1-001" / "Dataset_CSDLDPT_512"
+ORIGINAL_DATA = PROJECT / "Dataset_CSDLDPT_512-20261120T163644Z-1-001" / "Dataset_CSDLDPT_512"
+DEFAULT_DATA = ORIGINAL_DATA.with_name("Dataset_CSDLDPT_512_tach_nen")
+DEFAULT_DATABASE = PROJECT / "instance" / "trees_segmented.db"
 PAGE_SIZE = 24
 
 
@@ -25,9 +27,7 @@ def create_app(dataset=None, database=None):
         static_folder=str(PROJECT / "static"), instance_path=str(PROJECT / "instance"),
     )
     root = Path(dataset or os.getenv("TREE_DATASET", DEFAULT_DATA)).resolve()
-    normalized = PROJECT / "instance" / "trees_normalized.db"
-    default_database = normalized if normalized.is_file() else PROJECT / "instance" / "trees.db"
-    catalog = Catalog(Path(database or os.getenv("TREE_DATABASE", default_database)))
+    catalog = Catalog(Path(database or os.getenv("TREE_DATABASE", DEFAULT_DATABASE)))
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES + 1024 * 1024
     app.extensions["tree_segmenter"] = None
     segmentation_lock = Lock()
@@ -135,7 +135,7 @@ def create_app(dataset=None, database=None):
         relative_path = Path(item.path)
         for suffix in (".jpg", ".jpeg", ".png"):
             try:
-                return send_from_directory(DEFAULT_DATA, relative_path.with_suffix(suffix).as_posix())
+                return send_from_directory(ORIGINAL_DATA, relative_path.with_suffix(suffix).as_posix())
             except NotFound:
                 continue
         return send_from_directory(root, item.path)

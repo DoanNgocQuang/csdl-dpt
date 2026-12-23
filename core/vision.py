@@ -84,11 +84,8 @@ def prepare_tree(cutout: Image.Image, mask: Image.Image) -> tuple[Image.Image, I
     return image, fitted_mask
 
 
-def extract(image: Image.Image, mask: Image.Image | None = None):
-    """Trích HSV/HOG/GLCM; mask tùy chọn chỉ giới hạn vùng tính HSV.
-
-    Không truyền mask thì giữ cách tính toàn ảnh của bộ vector Colab cũ.
-    """
+def extract_hsv(image: Image.Image, mask: Image.Image | None = None) -> np.ndarray:
+    """Trích histogram HSV trong mặt nạ nếu có, hoặc toàn ảnh."""
     hsv_mask = None
     if mask is not None:
         if mask.size != image.size:
@@ -96,10 +93,15 @@ def extract(image: Image.Image, mask: Image.Image | None = None):
         hsv_mask = np.where(np.asarray(mask.convert('L')) > 0, 255, 0).astype(np.uint8)
         if not hsv_mask.any():
             raise ValueError('Mặt nạ không có vùng cây để tính màu.')
-    img = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2BGR)
-    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    hsv = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2HSV)
     hist = cv2.calcHist([hsv], [0, 1], hsv_mask, [18, 16], [0, 180, 0, 256])
-    hsv_vec = cv2.normalize(hist, hist).flatten().astype(np.float32)
+    return cv2.normalize(hist, hist).flatten().astype(np.float32)
+
+
+def extract(image: Image.Image, mask: Image.Image | None = None):
+    """Trích HSV/HOG/GLCM; mask tùy chọn chỉ giới hạn vùng tính HSV."""
+    hsv_vec = extract_hsv(image, mask)
+    img = cv2.cvtColor(np.asarray(image.convert('RGB')), cv2.COLOR_RGB2BGR)
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     hog_vec = hog(gray, orientations=9, pixels_per_cell=(16,16), cells_per_block=(2,2),
                   block_norm='L2-Hys', feature_vector=True).astype(np.float32)

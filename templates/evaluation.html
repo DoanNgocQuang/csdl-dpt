@@ -39,11 +39,16 @@
     </section>
     <section class="panel protocol">
       <h2>Quy trình đo</h2>
+      {% if report.stratified %}
+      <p>Chia 80/20 theo loài với seed 42. Mỗi ảnh trong {{ report.queries }} ảnh truy vấn được so với {{ report.database }} ảnh tìm kiếm bằng các vector đã lưu.</p>
+      <p class="muted">Số vị trí Top-5 đúng loài: {{ report.hits_combined }} / {{ report.queries * 5 }}</p>
+      {% else %}
       <p>Giữ nguyên danh sách chia tập Colab: 122 ảnh Query và 488 ảnh Database. Mỗi truy vấn chỉ tìm trên 488 ảnh Database (không tự tìm chính nó). Precision@5 được tính trung bình trên 122 truy vấn với HSV 0,3 + HOG 0,4 + GLCM 0,3.</p>
       <p class="muted">Số vị trí Top-5 đúng loài: {{ report.hits_combined }} / {{ report.queries * 5 }} · Mốc báo cáo: 25,57%</p>
       <p class="muted">Phép đo này dùng vector gốc từ Colab, chưa áp dụng bước tách nền ảnh tải lên của trang tìm kiếm.</p>
+      {% endif %}
     </section>
   {% else %}
-    <p class="panel">Chưa có kết quả đánh giá. Kho chuẩn hóa cần chia tập truy vấn và kho tìm kiếm trước khi đo; mốc Colab cũ không áp dụng cho bộ này.</p>
+    <p class="panel">Chưa có kết quả đánh giá. Với kho hiện tại, chạy <code>flask --app core.app evaluate --stratified</code> để tính Precision@5.</p>
   {% endif %}
 {% endblock %}

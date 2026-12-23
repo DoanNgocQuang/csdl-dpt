@@ -8,6 +8,7 @@ from threading import Lock
 
 import click
 from flask import Flask, abort, render_template, request, send_from_directory
+from werkzeug.exceptions import NotFound
 
 from .catalog import Catalog, Index, evaluate, species_name
 from .tree_segmentation import TreeSegmenter
@@ -126,6 +127,19 @@ def create_app(dataset=None, database=None):
             abort(404)
         return send_from_directory(root, item.path)
 
+    @app.get("/anh-goc/<tree_id>")
+    def original_media(tree_id):
+        item = catalog.item(tree_id)
+        if not item:
+            abort(404)
+        relative_path = Path(item.path)
+        for suffix in (".jpg", ".jpeg", ".png"):
+            try:
+                return send_from_directory(DEFAULT_DATA, relative_path.with_suffix(suffix).as_posix())
+            except NotFound:
+                continue
+        return send_from_directory(root, item.path)
+
     @app.get("/danh-gia")
     def metrics():
         return render_template("evaluation.html", report=catalog.report())
@@ -139,10 +153,11 @@ def create_app(dataset=None, database=None):
         )
 
     @app.cli.command("evaluate")
-    def evaluate_images():
+    @click.option("--stratified", is_flag=True, help="Chia 80/20 theo loài trên kho hiện tại.")
+    def evaluate_images(stratified):
         """Compute Precision@5 for each configured descriptor."""
         try:
-            report = evaluate(catalog)
+            report = evaluate(catalog, stratified=stratified)
         except ValueError as error:
             raise click.ClickException(str(error)) from error
         click.echo(f"Số lượt truy vấn: {report['queries']}")

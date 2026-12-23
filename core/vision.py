@@ -50,18 +50,29 @@ def prepare_mask(mask: Image.Image) -> Image.Image:
     return _fit(binary, Image.Resampling.NEAREST)
 
 
-def prepare_tree(cutout: Image.Image, mask: Image.Image) -> tuple[Image.Image, Image.Image]:
-    """Cắt theo vùng cây, thêm đệm 5% mỗi phía rồi đưa ảnh và mask về 512×512."""
-    if cutout.size != mask.size:
-        raise ValueError('Ảnh cây và mặt nạ phải có cùng kích thước.')
-    binary = mask.convert('L').point(lambda value: 255 if value > 127 else 0)
+def _tree_box(binary: Image.Image) -> tuple[int, int, int, int]:
+    """Khung vừa khít cây, thêm đệm 5% cạnh dài ở mỗi phía."""
     bounds = binary.getbbox()
     if bounds is None:
         raise ValueError('Mặt nạ không có vùng cây để chuẩn hóa.')
     left, top, right, bottom = bounds
     padding = max(1, round(max(right - left, bottom - top) * 0.05))
     # Cho phép khung vượt biên ảnh: Pillow tự thêm nền để cây sát mép vẫn có đệm.
-    box = (left - padding, top - padding, right + padding, bottom + padding)
+    return left - padding, top - padding, right + padding, bottom + padding
+
+
+def center_tree(cutout: Image.Image) -> Image.Image:
+    """RGBA 512×512 nền trong suốt: cây ở giữa, cạnh dài chiếm khoảng 90% khung."""
+    binary = cutout.getchannel('A').point(lambda value: 255 if value > 127 else 0)
+    return _fit(cutout.crop(_tree_box(binary)), Image.Resampling.LANCZOS)
+
+
+def prepare_tree(cutout: Image.Image, mask: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """Cắt theo vùng cây, thêm đệm 5% mỗi phía rồi đưa ảnh và mask về 512×512."""
+    if cutout.size != mask.size:
+        raise ValueError('Ảnh cây và mặt nạ phải có cùng kích thước.')
+    binary = mask.convert('L').point(lambda value: 255 if value > 127 else 0)
+    box = _tree_box(binary)
     cropped_mask = binary.crop(box)
     cropped = cutout.convert('RGBA').crop(box)
     # Dùng mask mềm gốc để giữ viền lá; mask nhị phân chỉ chọn vùng tính HSV.

@@ -1,4 +1,4 @@
-"""Tách cây khỏi nền hàng loạt (CPU hoặc GPU) và lưu ảnh JPG nền đen."""
+"""Tách cây khỏi nền hàng loạt (CPU hoặc GPU) và lưu PNG trong suốt 512×512, cây căn giữa."""
 
 import argparse
 from pathlib import Path
@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 from time import perf_counter
 
 from core.tree_segmentation import DEFAULT_THREADS, DEVICES, TreeSegmenter, load_image
+from core.vision import center_tree
 
 
 def main():
@@ -31,7 +32,7 @@ def main():
     jobs = {}
     for image in sorted(source.rglob("*")):
         if image.is_file() and image.suffix.lower() in {".jpg", ".jpeg", ".png"}:
-            destination = output / image.relative_to(source).with_suffix(".jpg")
+            destination = output / image.relative_to(source).with_suffix(".png")
             if destination in jobs:
                 parser.error(f"Hai ảnh trùng tên đầu ra: {destination}")
             jobs[destination] = image
@@ -62,15 +63,21 @@ def main():
             continue
 
         result = segmenter.segment(loaded)
+        try:
+            tree = center_tree(result.cutout)
+        except ValueError:
+            print(f"Không tách được cây trong {relative}", file=sys.stderr, flush=True)
+            failed += 1
+            continue
         destination.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=destination.parent, suffix=".tmp", delete=False) as temp:
             temporary = Path(temp.name)
         try:
-            result.save_jpg(temporary)
+            tree.save(temporary, format="PNG")
             temporary.replace(destination)
         finally:
             temporary.unlink(missing_ok=True)
-        if result.mask.getextrema() in {(0, 0), (255, 255)}:
+        if result.mask.getextrema() == (255, 255):
             print(f"Cần kiểm tra mặt nạ đồng nhất của {relative}", file=sys.stderr, flush=True)
             warnings += 1
         if index == 1 or index % 10 == 0 or index == len(pending):
@@ -78,7 +85,7 @@ def main():
                   flush=True)
 
     print(f"Đã lưu {len(pending) - failed} ảnh mới tại {output}. "
-          f"Lỗi đọc {failed}, mặt nạ đồng nhất {warnings}. "
+          f"Lỗi {failed}, mặt nạ đồng nhất {warnings}. "
           f"Thời gian {perf_counter() - started:.1f}s.", flush=True)
     return int(failed > 0)
 

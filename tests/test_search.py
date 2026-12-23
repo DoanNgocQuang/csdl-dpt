@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from core.app import create_app
 from core.catalog import Catalog
-from core.vision import DIMENSIONS, extract
+from core.vision import DIMENSIONS, center_tree, extract
 
 
 class SearchTests(unittest.TestCase):
@@ -106,6 +106,20 @@ class SearchTests(unittest.TestCase):
             response = self.post_image()
         self.assertEqual(response.status_code, 422)
         extractor.assert_not_called()
+
+
+class CenterTreeTests(unittest.TestCase):
+    def test_tree_is_centered_with_common_scale(self):
+        cutout = Image.new('RGBA', (512, 512))
+        cutout.paste((20, 150, 30, 255), (10, 300, 110, 500))
+        centered = center_tree(cutout)
+        left, top, right, bottom = centered.getchannel('A').point(lambda v: 255 * (v > 127)).getbbox()
+        self.assertEqual((centered.mode, centered.size), ('RGBA', (512, 512)))
+        self.assertAlmostEqual((left + right) / 2, 256, delta=2)
+        self.assertAlmostEqual((top + bottom) / 2, 256, delta=2)
+        self.assertAlmostEqual((bottom - top) / 512, .9, delta=.02)
+        with self.assertRaises(ValueError):
+            center_tree(Image.new('RGBA', (512, 512)))
 
 
 if __name__ == '__main__':

@@ -38,7 +38,7 @@ Mở http://127.0.0.1:5000
 2. **Mask2Former Swin-L (ADE20K)** nhận biết vùng "tree", nhưng gộp cả cây phía sau.
 3. **`core/tree_fusion.py`** bù phần tán và gốc bị thiếu, bỏ người, thú, nhà, bảng hiệu, trời và hạn chế bụi cây hai bên thân. Khi BiRefNet chọn nhầm vật khác hoặc cắt dở cây, bước này che phần không phải cây rồi chạy BiRefNet lần hai (183/610 ảnh của bộ dữ liệu).
 
-Ảnh kết quả lưu dạng JPG nền đen (chất lượng 95), cùng màu nền mà `vision.prepare` dùng khi trích đặc trưng.
+Khi tách cả thư mục, ảnh kết quả lưu dạng PNG nền trong suốt 512×512, cây căn giữa và cạnh dài chiếm khoảng 90% khung (`vision.center_tree`). Khi trích đặc trưng, cây được ghép lên nền đen.
 
 ### CPU và GPU
 
@@ -73,7 +73,7 @@ from core.tree_segmentation import TreeSegmenter, load_image
 
 segmenter = TreeSegmenter()  # device="auto"
 result = segmenter.segment(load_image("anh.jpg"))
-result.save_jpg("cay.jpg")
+result.cutout.save("cay.png")
 ```
 
 Module giữ kích thước, sửa hướng EXIF và giữ các vùng vốn trong suốt của ảnh. Khi tán cây chính lẫn vào cây phía sau, kết quả vẫn có thể dính một phần cây nền. `Dataset_CSDLDPT_512_tach_nen/` là bản tách nền của 610 ảnh để xem và dùng riêng; **kho tìm kiếm vẫn dùng ảnh gốc và vector Colab**. Trang đánh giá và CLI `evaluate` đo trên vector gốc, không phản ánh chất lượng của luồng truy vấn có tách nền.
